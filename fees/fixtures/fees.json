@@ -5,7 +5,8 @@
         "fields": {
             "name": "Sensei Emmerson",
             "billing_unit": "session",
-            "cap_at_entire_course": true
+            "cap_at_entire_course": true,
+            "discount_percentage": 50
         }
     },
     {
@@ -14,7 +15,8 @@
         "fields": {
             "name": "Sensei Emmerson Dan-Seminar",
             "billing_unit": "day",
-            "cap_at_entire_course": true
+            "cap_at_entire_course": true,
+            "discount_percentage": 50
         }
     },
     {
@@ -23,7 +25,8 @@
         "fields": {
             "name": "Hombu Dojo",
             "billing_unit": "day",
-            "cap_at_entire_course": true
+            "cap_at_entire_course": true,
+            "discount_percentage": 50
         }
     },
     {
@@ -32,7 +35,8 @@
         "fields": {
             "name": "Gastlehrer",
             "billing_unit": "session",
-            "cap_at_entire_course": true
+            "cap_at_entire_course": true,
+            "discount_percentage": 50
         }
     },
     {
@@ -41,7 +45,8 @@
         "fields": {
             "name": "Gastlehrer Dan-Seminar",
             "billing_unit": "session",
-            "cap_at_entire_course": false
+            "cap_at_entire_course": false,
+            "discount_percentage": 50
         }
     },
     {
@@ -50,7 +55,8 @@
         "fields": {
             "name": "D.A.N. BW Lehrer",
             "billing_unit": "session",
-            "cap_at_entire_course": false
+            "cap_at_entire_course": false,
+            "discount_percentage": 50
         }
     },
     {
@@ -59,7 +65,8 @@
         "fields": {
             "name": "D.A.N. BW Lehrer Dan-Seminar",
             "billing_unit": "session",
-            "cap_at_entire_course": false
+            "cap_at_entire_course": false,
+            "discount_percentage": 50
         }
     },
     {
@@ -68,7 +75,8 @@
         "fields": {
             "name": "Kinder",
             "billing_unit": "course",
-            "cap_at_entire_course": false
+            "cap_at_entire_course": false,
+            "discount_percentage": 50
         }
     },
     {
@@ -77,7 +85,8 @@
         "fields": {
             "name": "Family Reunion",
             "billing_unit": "day",
-            "cap_at_entire_course": false
+            "cap_at_entire_course": false,
+            "discount_percentage": 0
         }
     },
     {

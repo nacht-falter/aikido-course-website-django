@@ -12,8 +12,8 @@ class FeeItemInline(admin.TabularInline):
 
 @admin.register(Fee)
 class FeeAdmin(admin.ModelAdmin):
-    list_display = ["name", "billing_unit", "cap_at_entire_course", "course_count"]
-    fields = ["name", "billing_unit", "cap_at_entire_course"]
+    list_display = ["name", "billing_unit", "cap_at_entire_course", "discount_percentage", "course_count"]
+    fields = ["name", "billing_unit", "cap_at_entire_course", "discount_percentage"]
     inlines = [FeeItemInline]
 
     @admin.display(description=_("Courses"))

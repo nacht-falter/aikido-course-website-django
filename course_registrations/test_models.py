@@ -1024,7 +1024,6 @@ class TestCourseRegistrationFeeCalculation(LegacyFeeMixin, TestCase):
             end_date=date.today() + timedelta(days=1),
             course_type="external_teacher",
             fee_category="regular",
-            discount_percentage=20,  # 20% discount
         )
 
         session = CourseSession.objects.create(
@@ -1042,6 +1041,8 @@ class TestCourseRegistrationFeeCalculation(LegacyFeeMixin, TestCase):
             fee_type="entire_course",
             amount=100.00,
         )
+        course.fee.discount_percentage = 20
+        course.fee.save()
 
         # Registration with discount=True
         registration = CourseRegistration.objects.create(
@@ -1067,7 +1068,6 @@ class TestCourseRegistrationFeeCalculation(LegacyFeeMixin, TestCase):
             end_date=date.today() + timedelta(days=1),
             course_type="external_teacher",
             fee_category="regular",
-            discount_percentage=20,  # 20% discount
         )
 
         session = CourseSession.objects.create(
@@ -1087,6 +1087,8 @@ class TestCourseRegistrationFeeCalculation(LegacyFeeMixin, TestCase):
             extra_fee_cash=5.00,
             extra_fee_external=10.00,
         )
+        course.fee.discount_percentage = 20
+        course.fee.save()
 
         # Registration with discount and extras
         registration = CourseRegistration.objects.create(
@@ -1112,7 +1114,6 @@ class TestCourseRegistrationFeeCalculation(LegacyFeeMixin, TestCase):
             end_date=date.today() + timedelta(days=1),
             course_type="external_teacher",
             fee_category="regular",
-            discount_percentage=20,  # 20% discount
         )
 
         session = CourseSession.objects.create(
@@ -1135,6 +1136,8 @@ class TestCourseRegistrationFeeCalculation(LegacyFeeMixin, TestCase):
             fee_type="entire_course",
             amount=100.00,
         )
+        course.fee.discount_percentage = 20
+        course.fee.save()
 
         # Registration with discount and accommodation
         registration = CourseRegistration.objects.create(
@@ -1678,8 +1681,8 @@ class TestPriceOverride(LegacyFeeMixin, TestCase):
 
     def test_discount_applies_to_overridden_fee(self):
         print("\ntest_discount_applies_to_overridden_fee")
-        self.course.discount_percentage = 50
-        self.course.save()
+        self.course.fee.discount_percentage = 50
+        self.course.fee.save()
         self.registration.discount = True
         self.registration.payment_method = 0
         self.registration.dan_member = True

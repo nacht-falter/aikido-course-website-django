@@ -129,6 +129,33 @@ class TestMemberDiscount(FeeTestCase):
         self.assertEqual(registration.final_fee, 10)
 
 
+
+class TestDiscountFromFee(FeeTestCase):
+    def test_discount_offered_with_percentage_of_fee(self):
+        print("\ntest_discount_offered_with_percentage_of_fee")
+        response = self.client.get(reverse("register_course", kwargs={"slug": "retreat"}))
+        self.assertContains(response, 'id="discount-conditions"')
+        response = self.client.get(reverse("course_price", kwargs={"slug": "retreat"}), {
+            "selected_sessions": [self.retreat_sessions[0].id],
+            "accommodation_option": self.full_board.id,
+            "discount": "on",
+        })
+        # 50% (default) of the course fee only, accommodation is not discounted
+        self.assertEqual(response.json()["total"], 200)
+
+    def test_no_discount_when_fee_has_none(self):
+        print("\ntest_no_discount_when_fee_has_none")
+        self.retreat_fee.discount_percentage = 0
+        self.retreat_fee.save()
+        response = self.client.get(reverse("register_course", kwargs={"slug": "retreat"}))
+        self.assertNotContains(response, 'id="discount-conditions"')
+        response = self.client.get(reverse("course_price", kwargs={"slug": "retreat"}), {
+            "selected_sessions": [self.retreat_sessions[0].id],
+            "accommodation_option": self.full_board.id,
+            "discount": "on",
+        })
+        self.assertEqual(response.json()["total"], 240)
+
 class TestCoursePrice(FeeTestCase):
     def price(self, slug, **params):
         return self.client.get(reverse("course_price", kwargs={"slug": slug}), params)

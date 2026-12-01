@@ -135,9 +135,12 @@ class InternalCourse(Course):
         blank=True,
         default="D.A.N. BW",
     )
+    # No longer used: the discount is set on the fee. Kept so that the
+    # migration can be reversed.
     discount_percentage = models.IntegerField(
         _("Discount Percentage"),
         default=50,
+        editable=False,
         help_text=_("Discount for economically disadvantaged groups"),
     )
     bank_transfer_until = models.DateField(

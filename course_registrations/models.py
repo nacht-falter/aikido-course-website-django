@@ -41,7 +41,7 @@ def calculate_price(course, selected_session_ids, payment_method, dan_member,
             payment_method=payment_method,
             dan_member=dan_member,
             discount=discount,
-            discount_percentage=course.discount_percentage,
+            discount_percentage=course.fee.discount_percentage,
             accommodation_fee=accommodation_option.fee if accommodation_option else None,
         )
     except pricing.PriceMissing:

@@ -1,4 +1,4 @@
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -40,6 +40,12 @@ class Fee(models.Model):
         _("Cap at entire course price"),
         default=False,
         help_text=_("Single sessions or days never cost more than the entire course."),
+    )
+    discount_percentage = models.IntegerField(
+        _("Discount Percentage"),
+        default=50,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        help_text=_("Discount for economically disadvantaged groups"),
     )
 
     class Meta:

@@ -78,7 +78,7 @@ class CourseRegistrationForm(forms.ModelForm):
             self.fields["accommodation_option"].widget = forms.HiddenInput()
 
         # Hide discount field if course has no discount
-        if course.discount_percentage == 0:
+        if not course.fee or course.fee.discount_percentage == 0:
             self.fields["discount"].widget = forms.HiddenInput()
 
         # Hide payment method for completely free courses

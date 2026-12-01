@@ -157,7 +157,7 @@
           {{ form.payment_method|as_crispy_field }}
         </div>
       </div>
-      {% if course.discount_percentage > 0 %}
+      {% if course.fee.discount_percentage > 0 %}
       <hr>
       <div class="row">
         <div class="col-3 mb-2">

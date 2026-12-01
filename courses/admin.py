@@ -162,7 +162,6 @@ class InternalCourseAdmin(TranslatableAdmin):
         }),
         (_("Payment Information"), {
             "fields": (
-                "discount_percentage",
                 "bank_transfer_until",
             )
         }),
@@ -220,7 +219,6 @@ class InternalCourseAdmin(TranslatableAdmin):
                 registration_end_date=course.registration_end_date,
                 organizer=course.organizer,
                 teacher=course.teacher,
-                discount_percentage=course.discount_percentage,
                 bank_transfer_until=course.bank_transfer_until,
                 course_type=course.course_type,
                 fee_category=course.fee_category,
