@@ -176,6 +176,56 @@ class TestCourseRegistrationFeeCalculation(TestCase):
 
         self.assertEqual(final_fee, 120.00)
 
+    def test_partial_regular_sessions_in_dan_prep_course_charged_per_session(self):
+        print("\ntest_partial_regular_sessions_in_dan_prep_course_charged_per_session")
+        for course_type in ("sensei_emmerson", "external_teacher"):
+            with self.subTest(course_type=course_type):
+                course = InternalCourse.objects.create(
+                    title=f"{course_type} course",
+                    start_date=date.today(),
+                    end_date=date.today() + timedelta(days=1),
+                    course_type=course_type,
+                    fee_category="regular",
+                )
+                regular = [
+                    CourseSession.objects.create(
+                        title=f"Session {i}",
+                        course=course,
+                        date=date.today(),
+                        start_time=time(10 + i, 0),
+                        end_time=time(11 + i, 0),
+                    )
+                    for i in range(3)
+                ]
+                CourseSession.objects.create(
+                    title="DAN Session",
+                    course=course,
+                    date=date.today() + timedelta(days=1),
+                    start_time=time(10, 0),
+                    end_time=time(12, 0),
+                    is_dan_preparation=True,
+                )
+                course.refresh_from_db()
+                self.assertTrue(course.has_dan_preparation)
+
+                Fee.objects.create(course_type=course_type, fee_category="regular",
+                                   fee_type="single_session", amount=10)
+                Fee.objects.create(course_type=course_type, fee_category="regular",
+                                   fee_type="entire_course", amount=50)
+
+                registration = CourseRegistration(
+                    course=course, payment_method=0, dan_member=True)
+
+                one = course.sessions.filter(pk=regular[0].pk)
+                two = course.sessions.filter(pk__in=[regular[0].pk, regular[1].pk])
+                all_regular = course.sessions.filter(is_dan_preparation=False)
+
+                self.assertEqual(registration.get_fee_type(course, one), "single_session")
+                self.assertEqual(registration.calculate_fees(course, one), 10.00)
+                self.assertEqual(registration.calculate_fees(course, two), 20.00)
+                self.assertEqual(registration.get_fee_type(course, all_regular), "entire_course")
+                self.assertEqual(registration.calculate_fees(course, all_regular), 50.00)
+
     def test_sensei_emmerson_single_session(self):
         print("\ntest_sensei_emmerson_single_session")
         course = InternalCourse.objects.create(

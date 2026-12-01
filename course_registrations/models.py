@@ -178,8 +178,12 @@ class CourseRegistration(models.Model):
         """Determine the fee type based on course type and selected sessions."""
         entire_course_selected = len(
             selected_sessions) == len(course.sessions.all())
-        entire_course_without_dan_prep_selected = selected_sessions.filter(
-            is_dan_preparation=True).count() == 0 and course.has_dan_preparation
+        # All regular sessions, but none of the dan preparation sessions
+        entire_course_without_dan_prep_selected = (
+            course.has_dan_preparation
+            and not selected_sessions.filter(is_dan_preparation=True).exists()
+            and selected_sessions.count() == course.sessions.filter(is_dan_preparation=False).count()
+        )
         single_day = len({session.date for session in selected_sessions}) == 1
 
         fee_type = ""
