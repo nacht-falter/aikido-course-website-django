@@ -68,11 +68,18 @@
               <div class="{% if not forloop.first %}mt-3{% endif %}">
                 {% for session in date_group.list %}
                 <div class="form-check">
+                    {% if entire_course_only %}
+                    <input type="hidden" name="selected_sessions" value="{{ session.id }}"/>
+                    <input class="form-check-input" type="checkbox" checked disabled
+                           value="{{ session.id }}"
+                           id="session-{{ session.id }}"
+                    {% else %}
                     <input class="form-check-input" type="checkbox"
                            name="selected_sessions"
                            value="{{ session.id }}"
                            id="session-{{ session.id }}"
                            {% if session.id|stringformat:"s" in form.selected_sessions.value %}checked{% elif session in form.instance.selected_sessions.all %}checked{% endif %}
+                    {% endif %}
                            data-dan-preparation="{{ session.is_dan_preparation }}"
                            data-date="{{ session.date }}"
                            data-price-override="{% if session.price_override is not None %}{{ session.price_override|unlocalize }}{% endif %}"
@@ -84,7 +91,9 @@
             {% endfor %}
           </div>
           <hr>
-          {% if course.course_type in dan_preparation_courses %}
+          {% if entire_course_only %}
+            <p class="mb-0">{% trans "This course can only be booked as a whole." %}</p>
+          {% elif course.course_type in dan_preparation_courses %}
             {% if course.has_dan_preparation %}
               <div class="form-check">
                 <input type="checkbox" name="entire-course-without-dan-preparation" id="entire-course-without-dan-preparation" class="form-check-input"/>
@@ -164,7 +173,7 @@
         </div>
       </div>
       {% endif %}
-      {% if course.dan_discount %}
+      {% if has_member_discount %}
       <div class="row">
         <div class="col-3 mb-2">
           <strong>{% trans "D.A.N. Member discount" %}:</strong>
@@ -184,7 +193,7 @@
     </div>
     <div class="card-body">
       <div class="row">
-        {% if course.course_type == "family_reunion" %}
+        {% if has_accommodation %}
         <div>{{ form.accommodation_option|as_crispy_field }}</div>
         {% endif %}
         {% if course.has_dinner %}

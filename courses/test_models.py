@@ -2,12 +2,13 @@ from datetime import date, datetime, time, timedelta
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from fees.testing import LegacyFeeMixin, legacy_fee_item
 
 from fees.models import Fee
 from .models import AccommodationOption, Course, CourseSession, InternalCourse
 
 
-class TestCourseModel(TestCase):
+class TestCourseModel(LegacyFeeMixin, TestCase):
     """Tests for the Course model"""
 
     def setUp(self):
@@ -111,7 +112,7 @@ class TestCourseModel(TestCase):
         self.assertRaises(ValidationError, course.clean)
 
 
-class TestCourseBusinessLogic(TestCase):
+class TestCourseBusinessLogic(LegacyFeeMixin, TestCase):
     """Tests for Course model business logic"""
 
     def test_slug_collision_handling(self):
@@ -226,7 +227,7 @@ class TestCourseBusinessLogic(TestCase):
         self.assertEqual(course.has_dan_preparation, True)  # Should be updated
 
 
-class TestCourseSessionModel(TestCase):
+class TestCourseSessionModel(LegacyFeeMixin, TestCase):
     """Tests for the CourseSession model"""
 
     def setUp(self):
@@ -285,7 +286,7 @@ class TestCourseSessionModel(TestCase):
         self.assertRaises(ValidationError, invalid_session.clean)
 
 
-class TestAccommodationOption(TestCase):
+class TestAccommodationOption(LegacyFeeMixin, TestCase):
     """Tests for the AccommodationOption model"""
 
     def test_accommodation_option_str(self):

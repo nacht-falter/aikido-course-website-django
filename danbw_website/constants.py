@@ -101,12 +101,6 @@ COURSE_TYPES = (
     ("other", _("Other Course")),
 )
 
-INTERNATIONAL_COURSES = [
-    "sensei_emmerson",
-    "hombu_dojo",
-    "external_teacher",
-]
-
 DAN_PREPARATION_COURSES = [
     "sensei_emmerson",
     "external_teacher",

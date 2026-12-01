@@ -1,11 +1,12 @@
 let source;
-let courseData = {
-  course_type: "external_teacher",
-  fees: [
-    { fee_type: "entire_course", amount: 50, extra_fee_cash: 0, extra_fee_external: 0, fee_type_display: "Entire Course" },
-    { fee_type: "single_session", amount: 30, extra_fee_cash: 0, extra_fee_external: 0, fee_type_display: "Single Session" },
-  ],
-};
+const courseData = { price_url: "/course-price/test-course/" };
+
+function mockPriceResponse(price, ok = true) {
+  global.fetch = jest.fn().mockResolvedValue({
+    ok,
+    json: async () => price,
+  });
+}
 
 describe("Registration form tests", () => {
   beforeAll(() => {
@@ -13,9 +14,13 @@ describe("Registration form tests", () => {
       <input type="checkbox" id="entire-course">
       <input type="checkbox" id="entire-course-without-dan-preparation">
       <div id="id_selected_sessions">
-        <input type="checkbox" id="checkbox1" data-dan-preparation="False" data-date="2024-01-01">
-        <input type="checkbox" id="checkbox2" data-dan-preparation="False" data-date="2024-01-01">
+        <input type="checkbox" id="checkbox1" value="1" data-dan-preparation="False" data-date="2024-01-01">
+        <input type="checkbox" id="checkbox2" value="2" data-dan-preparation="False" data-date="2024-01-01">
       </div>
+      <select id="id_payment_method"><option value="0" selected>Bank</option><option value="1">Cash</option></select>
+      <input type="checkbox" id="id_dan_member">
+      <div id="sticky-fee-row" class="d-none"></div>
+      <div id="final-fee-info"></div>
       <input type="checkbox" id="id_accept_terms">
       <button id="submit-button"></button>
       <div id="final-fee-display"></div>
@@ -59,21 +64,42 @@ describe("Registration form tests", () => {
     });
   });
 
-  describe("Final fee calculation", () => {
-    test("Final fee equals course fee if entire course is selected", () => {
-      checkbox1.checked = checkbox2.checked = true;
-      document.getElementById("entire-course-without-dan-preparation").checked = true;
-      const result = source.calculateFinalFee(courseData);
-      expect(result.finalFee).toEqual(50);
-    });
-
-    test("Final fee equals add fees of all selected sessions", () => {
-      source.entireCourseCheckbox.checked = false;
-      document.getElementById("entire-course-without-dan-preparation").checked = false;
+  describe("Final fee from the server", () => {
+    test("Price query contains the selected sessions and payment details", () => {
       checkbox1.checked = true;
       checkbox2.checked = false;
-      const result = source.calculateFinalFee(courseData);
-      expect(result.finalFee).toEqual(30);
+      document.getElementById("id_dan_member").checked = true;
+      const query = source.buildPriceQuery().toString();
+      expect(query).toBe("selected_sessions=1&payment_method=0&dan_member=on");
+      document.getElementById("id_dan_member").checked = false;
+    });
+
+    test("Fee row shows the price returned by the server", async () => {
+      mockPriceResponse({ total: 50, label: "Entire Course" });
+      checkbox1.checked = checkbox2.checked = true;
+      await source.displayFinalFee(courseData);
+      expect(fetch).toHaveBeenCalledWith(
+        "/course-price/test-course/?selected_sessions=1&selected_sessions=2&payment_method=0",
+        expect.anything(),
+      );
+      expect(source.finalFeeDisplay.textContent).toBe("50.00");
+      expect(document.getElementById("final-fee-info").textContent).toBe("Entire Course");
+      expect(document.getElementById("sticky-fee-row").classList.contains("d-none")).toBe(false);
+    });
+
+    test("Fee row is hidden without selected sessions", async () => {
+      mockPriceResponse({ total: 10, label: "Single Session" });
+      checkbox1.checked = checkbox2.checked = false;
+      await source.displayFinalFee(courseData);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(document.getElementById("sticky-fee-row").classList.contains("d-none")).toBe(true);
+    });
+
+    test("Fee row is hidden if the server returns an error", async () => {
+      mockPriceResponse({ error: "no price" }, false);
+      checkbox1.checked = true;
+      await source.displayFinalFee(courseData);
+      expect(document.getElementById("sticky-fee-row").classList.contains("d-none")).toBe(true);
     });
   });
 

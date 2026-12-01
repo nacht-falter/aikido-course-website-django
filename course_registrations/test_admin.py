@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from django.core import mail
 from django.test import TestCase
+from fees.testing import LegacyFeeMixin, legacy_fee_item
 from django.urls import reverse
 
 from courses.models import InternalCourse
@@ -13,7 +14,7 @@ from .models import CourseRegistration
 
 
 @patch.dict(os.environ, {"COURSE_TEAM_EMAIL": "team@example.com"})
-class EmailParticipantsActionTest(TestCase):
+class EmailParticipantsActionTest(LegacyFeeMixin, TestCase):
     """Tests for the email_participants admin action"""
 
     def setUp(self):

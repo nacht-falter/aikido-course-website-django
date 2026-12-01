@@ -101,333 +101,69 @@ function handleEntireCourseChange() {
 }
 
 /**
- * Get fee type from course data according to selected sessions
+ * Query string with everything the price depends on
  */
-function getFeeType(courseData) {
-  const sessionCheckboxes = getSessionCheckboxes();
-  const entireCourse = getEntireCourse();
-  const entireCourseWithoutDanPreparation = getEntireCourseWithoutDanPreparation();
-
-  let feeType;
-
-  // Check if all session checkboxes are on the same day
-  let sessionDates = new Set(
-    Array.from(sessionCheckboxes)
-      .filter((checkbox) => checkbox.checked)
-      .map((checkbox) => checkbox.dataset.date),
-  );
-  let singleDay = sessionDates.size === 1;
-
-  switch (courseData.course_type) {
-    case "sensei_emmerson":
-      if (courseData.fee_category === "dan_seminar") {
-        feeType = singleDay ? "single_day" : "entire_course";
-      } else if (
-        entireCourse?.checked &&
-        courseData.course_has_dan_preparation
-      ) {
-        feeType = "entire_course_dan_preparation";
-      } else if (entireCourseWithoutDanPreparation?.checked) {
-        feeType = "entire_course";
-      } else {
-        feeType = "single_session";
-      }
-      break;
-
-    case "hombu_dojo":
-      if (entireCourse?.checked) {
-        feeType = "entire_course";
-      } else {
-        feeType = singleDay ? "single_day" : "entire_course";
-      }
-      break;
-
-    case "external_teacher":
-      if (courseData.fee_category === "dan_seminar") {
-        feeType = "single_session";
-      } else if (
-        entireCourse?.checked &&
-        courseData.course_has_dan_preparation
-      ) {
-        feeType = "entire_course_dan_preparation";
-      } else if (entireCourseWithoutDanPreparation?.checked) {
-        feeType = "entire_course";
-      } else {
-        feeType = "single_session";
-      }
-      break;
-
-    case "dan_bw_teacher":
-      feeType = "single_session";
-      break;
-
-    case "children":
-      feeType = "entire_course";
-      break;
-
-    case "family_reunion":
-      // Check if entire course checkboxes are checked first
-      if (
-        entireCourse?.checked &&
-        courseData.course_has_dan_preparation
-      ) {
-        feeType = "entire_course_with_dan_seminar";
-      } else if (entireCourseWithoutDanPreparation?.checked) {
-        feeType = "entire_course";
-      } else {
-        // Otherwise, check session selection
-        // Get all unique days in the course
-        const allCourseDays = new Set(
-          Array.from(sessionCheckboxes).map((cb) => cb.dataset.date),
-        );
-
-        // Get unique days with at least one selected session
-        const selectedDays = new Set(
-          Array.from(sessionCheckboxes)
-            .filter((cb) => cb.checked)
-            .map((cb) => cb.dataset.date),
-        );
-
-        // Entire course = at least one session selected on each unique day
-        const entireCourseSelected =
-          allCourseDays.size === selectedDays.size &&
-          [...allCourseDays].every((day) => selectedDays.has(day));
-
-        const hasDanSessions = Array.from(sessionCheckboxes).some(
-          (cb) => cb.checked && cb.dataset.danPreparation === "True",
-        );
-
-        if (entireCourseSelected) {
-          feeType = hasDanSessions
-            ? "entire_course_with_dan_seminar"
-            : "entire_course";
-        } else {
-          feeType = hasDanSessions
-            ? "single_day_with_dan_seminar"
-            : "single_day";
-        }
-      }
-      break;
-
-    case "other":
-      feeType = entireCourseWithoutDanPreparation?.checked
-        ? "entire_course"
-        : "single_session";
-      break;
-
-    default:
-      feeType = null;
-  }
-
-  return feeType;
-}
-
-/**
- * Get fee from fee data according to fee type, payment method
- * and dan membership status
- */
-function getFee(feeType, paymentMethod, danMember, fees) {
-  const feeObj = fees.find((fee) => fee.fee_type === feeType);
-
-  if (feeObj) {
-    let fee = feeObj.amount;
-
-    if (paymentMethod === "cash") {
-      fee += feeObj.extra_fee_cash;
-    }
-    if (!danMember) {
-      fee += feeObj.extra_fee_external;
-    }
-
-    return fee;
-  } else {
-    console.error(`Fee not found for ${feeType}`);
-    return null;
-  }
-}
-
-function getFeeTypeDisplay(feeType, fees) {
-  const feeObj = fees.find((fee) => fee.fee_type === feeType);
-
-  if (feeObj) {
-    return feeObj.fee_type_display;
-  } else {
-    console.error(`Fee not found for ${feeType}`);
-    return null;
-  }
-}
-
-/**
- * Calculate fees for individual sessions and return the total and count
- */
-function calculateIndividualSessions(
-  sessionCheckboxes,
-  courseData,
-  paymentMethod,
-  danMember,
-) {
-  let finalFee = 0;
-  let sessionCount = 0;
-
-  for (let checkbox of sessionCheckboxes) {
-    if (!checkbox.checked) continue;
-
-    const priceOverride = checkbox.dataset.priceOverride;
-    const sessionType =
-      checkbox.getAttribute("data-dan-preparation") == "True"
-        ? "single_session_dan_preparation"
-        : "single_session";
-    let fee;
-    if (priceOverride) {
-      fee = parseFloat(priceOverride);
-      const feeObj = courseData.fees.find((f) => f.fee_type === sessionType);
-      if (feeObj) {
-        if (paymentMethod === "cash") fee += feeObj.extra_fee_cash;
-        if (!danMember) fee += feeObj.extra_fee_external;
-      }
-    } else {
-      fee = getFee(sessionType, paymentMethod, danMember, courseData.fees);
-    }
-    finalFee += fee ? fee : 0;
-    sessionCount++;
-  }
-
-  return { finalFee, sessionCount };
-}
-
-/**
- * Calculate fees per day for family reunion courses
- */
-function calculateFamilyReunionDays(courseData, paymentMethod, danMember) {
-  const sessionCheckboxes = getSessionCheckboxes();
-
-  // Group sessions by date
-  const sessionsByDate = {};
-  Array.from(sessionCheckboxes).forEach((cb) => {
-    if (cb.checked) {
-      const date = cb.dataset.date;
-      if (!sessionsByDate[date]) {
-        sessionsByDate[date] = [];
-      }
-      sessionsByDate[date].push(cb);
-    }
+function buildPriceQuery() {
+  const params = new URLSearchParams();
+  getSessionCheckboxes().forEach((cb) => {
+    if (cb.checked) params.append("selected_sessions", cb.value);
   });
-
-  let finalFee = 0;
-  let dayCount = 0;
-
-  // Calculate fee for each day
-  for (const [date, daySessions] of Object.entries(sessionsByDate)) {
-    const hasDanSession = daySessions.some(
-      (cb) => cb.dataset.danPreparation === "True",
-    );
-    const dayFeeType = hasDanSession
-      ? "single_day_with_dan_seminar"
-      : "single_day";
-    const fee = getFee(dayFeeType, paymentMethod, danMember, courseData.fees);
-    finalFee += fee ? fee : 0;
-    dayCount++;
-  }
-
-  return { finalFee, dayCount };
-}
-
-/**
- * Calculate the final fee
- */
-function calculateFinalFee(courseData) {
-  const sessionCheckboxes = getSessionCheckboxes();
-  const discountCheckbox = getDiscountCheckbox();
-  const danMemberCheckbox = getDanMemberCheckbox();
   const paymentMethodSelect = getPaymentMethodSelect();
+  if (paymentMethodSelect?.value) {
+    params.append("payment_method", paymentMethodSelect.value);
+  }
+  if (getDanMemberCheckbox()?.checked) params.append("dan_member", "on");
+  if (getDiscountCheckbox()?.checked) params.append("discount", "on");
   const accommodationSelect = getAccommodationSelect();
-
-  let paymentMethod =
-    paymentMethodSelect?.value === "1" ? "cash" : "bank_transfer";
-  let danMember = danMemberCheckbox?.checked || false;
-  let feeType = getFeeType(courseData);
-  let finalFee = 0;
-
-  if (feeType && feeType.includes("single_session")) {
-    ({ finalFee } = calculateIndividualSessions(
-      sessionCheckboxes,
-      courseData,
-      paymentMethod,
-      danMember,
-    ));
-  } else if (
-    courseData.course_type === "family_reunion" &&
-    feeType &&
-    feeType.includes("single_day")
-  ) {
-    ({ finalFee } = calculateFamilyReunionDays(
-      courseData,
-      paymentMethod,
-      danMember,
-    ));
-  } else {
-    finalFee = getFee(feeType, paymentMethod, danMember, courseData.fees);
+  if (accommodationSelect?.value) {
+    params.append("accommodation_option", accommodationSelect.value);
   }
-
-  if (discountCheckbox?.checked) {
-    finalFee = finalFee * (1 - courseData.discount_percentage / 100);
-  }
-
-  // Add accommodation fee if selected
-  if (accommodationSelect && accommodationSelect.value) {
-    const accommodationOption = courseData.accommodation_options?.find(
-      (opt) => opt.id === parseInt(accommodationSelect.value),
-    );
-    if (accommodationOption) {
-      finalFee += accommodationOption.fee;
-    }
-  }
-
-  return { finalFee, feeType };
+  return params;
 }
 
+// Only the response to the latest request is shown
+let latestPriceRequest = 0;
+
 /**
- * Display the final fee in the sticky fee row
+ * Ask the server for the price of the current selection and show it in the
+ * sticky fee row. The server calculates the fee that is stored on
+ * registration, so the form never shows a different price.
  */
-function displayFinalFee(courseData) {
+async function displayFinalFee(courseData) {
   const stickyFeeRow = getStickyFeeRow();
   const finalFeeDisplay = getFinalFeeDisplay();
   const finalFeeInfo = getFinalFeeInfo();
-  const sessionCheckboxes = getSessionCheckboxes();
+  const params = buildPriceQuery();
+  const request = ++latestPriceRequest;
 
-  const { finalFee, feeType } = calculateFinalFee(courseData);
+  const hide = () => stickyFeeRow?.classList.add("d-none");
 
-  if (finalFeeDisplay && feeType) {
-    const feeTypeDisplay = getFeeTypeDisplay(feeType, courseData.fees);
-    finalFeeDisplay.textContent = finalFee.toFixed(2);
+  if (!params.has("selected_sessions") || !courseData.price_url) {
+    hide();
+    return null;
+  }
 
-    let count = 0;
-
-    if (feeType && feeType.includes("single_session")) {
-      ({ sessionCount: count } = calculateIndividualSessions(
-        sessionCheckboxes,
-        courseData,
-        "",
-        false,
-      ));
-    } else if (
-      courseData.course_type === "family_reunion" &&
-      feeType &&
-      feeType.includes("single_day")
-    ) {
-      ({ dayCount: count } = calculateFamilyReunionDays(courseData, "", false));
+  let price;
+  try {
+    const response = await fetch(`${courseData.price_url}?${params}`, {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) {
+      if (request === latestPriceRequest) hide();
+      return null;
     }
-
-    finalFeeInfo.textContent =
-      count > 0 ? `${count}× ${feeTypeDisplay}` : feeTypeDisplay;
+    price = await response.json();
+  } catch (error) {
+    if (request === latestPriceRequest) hide();
+    return null;
   }
 
-  if (stickyFeeRow) {
-    const anySessionSelected = Array.from(sessionCheckboxes).some(
-      (cb) => cb.checked,
-    );
-    stickyFeeRow.classList.toggle("d-none", !anySessionSelected);
-  }
+  if (request !== latestPriceRequest) return null;
+
+  if (finalFeeDisplay) finalFeeDisplay.textContent = price.total.toFixed(2);
+  if (finalFeeInfo) finalFeeInfo.textContent = price.label;
+  stickyFeeRow?.classList.remove("d-none");
+  return price;
 }
 
 /**
@@ -614,7 +350,7 @@ if (typeof module !== "undefined" && module.exports) {
     handleEntireCourseChange,
     updateEntireCourseWithoutDanPreparation,
     updateEntireCourse,
-    calculateFinalFee,
+    buildPriceQuery,
     displayFinalFee,
     disableSubmitButton,
     checkSessionCheckboxes,

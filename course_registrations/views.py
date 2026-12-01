@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError
-from django.http import Http404, HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import (HttpResponseRedirect, get_object_or_404,
                               redirect, render, reverse)
 from django.urls import reverse
@@ -21,10 +21,10 @@ from django.views import View
 
 from courses.models import InternalCourse
 from danbw_website import constants, utils
-from fees.models import Fee
+from fees import pricing
 
 from . import forms
-from .models import CourseRegistration, UserProfile
+from .models import CourseRegistration, UserProfile, calculate_price
 
 User = get_user_model()
 
@@ -48,78 +48,83 @@ def validate_captcha(request, response):
     target = request.session.get('captcha_target')
     return target and response == target
 
-def validate_course_fees(course):
-    required_fee_types = {
-        'sensei_emmerson': {'single_session', 'single_session_dan_preparation', 'entire_course', 'entire_course_dan_preparation', 'single_day'},
-        'hombu_dojo': {'entire_course', 'single_day'},
-        'external_teacher': {'single_session', 'single_session_dan_preparation', 'entire_course', 'entire_course_dan_preparation'},
-        'dan_bw_teacher': {'single_session', 'single_session_dan_preparation'},
-        'children': {'entire_course'},
-        'family_reunion': {'single_day', 'single_day_with_dan_seminar', 'entire_course', 'entire_course_with_dan_seminar'},
-    }
-    missing = required_fee_types.get(course.course_type, set()) - {f.fee_type for f in Fee.objects.filter(course_type=course.course_type)}
-    if missing:
-        raise ValueError(f"Missing fees for {course.course_type}: {', '.join(sorted(missing))}")
-
 def prepare_context(course, form):
     """Prepares data to be passed to the template"""
-    fees = Fee.objects.filter(
-        course_type=course.course_type, fee_category=course.fee_category)
+    if course.fee is None:
+        raise ValueError(_("No fee has been set for this course."))
 
-    if not fees.exists():
-        raise ValueError(
-            f"No fees found for course type {course.course_type} and fee category {course.fee_category}"
-        )
-
-#    validate_course_fees(course)
-
-    # Check if course is completely free (all fees are 0)
-    is_free_course = all(
-        fee.amount == 0 and fee.extra_fee_cash == 0 and fee.extra_fee_external == 0
-        for fee in fees
-    )
+    fee = course.fee
+    has_accommodation = course.accommodation_options.exists()
 
     course_data = {
-        "course_type": course.course_type,
-        "fee_category": course.fee_category,
-        "fees": [
-            {
-                "fee_type": fee.fee_type,
-                "fee_type_display": fee.get_fee_type_display(),
-                # Convert Decimal to float for JSON compatibility
-                "amount": float(fee.amount),
-                "extra_fee_cash": float(fee.extra_fee_cash),
-                "extra_fee_external": float(fee.extra_fee_external)
-            }
-            for fee in fees
-        ],
-        "discount_percentage": course.discount_percentage,
-        "discount_display": _("reduced"),
-        "dan_member_display": _("D.A.N. Member"),
+        "price_url": reverse("course_price", kwargs={"slug": course.slug}),
         "course_has_dan_preparation": course.has_dan_preparation,
     }
-
-    # Add accommodation options for family reunion courses
-    if course.course_type == "family_reunion":
-        from courses.models import AccommodationOption
-        accommodation_options = AccommodationOption.objects.filter(course=course).order_by('order')
-        course_data["accommodation_options"] = [
-            {
-                "id": option.id,
-                "name": option.name,
-                "fee": float(option.fee)
-            }
-            for option in accommodation_options
-        ]
 
     context = {
         "course": course,
         "form": form,
         "course_data": course_data,
         "dan_preparation_courses": constants.DAN_PREPARATION_COURSES,
-        "is_free_course": is_free_course,
+        "is_free_course": fee.is_free(),
+        "has_member_discount": fee.has_member_discount,
+        "entire_course_only": fee.billing_unit == pricing.COURSE,
+        "has_accommodation": has_accommodation,
     }
     return context
+
+
+def price_label(fee, result):
+    """Short description of what the price is based on, e.g. '3x Single Session'"""
+    label = str(fee.item_type_label(result.item_type))
+    if result.units > 1:
+        label = f"{result.units}× {label}"
+    return label
+
+
+class CoursePrice(View):
+    """Returns the price of a booking as JSON, so that the registration form
+    shows exactly the price that is calculated when registering"""
+
+    def get(self, request, slug):
+        course = get_object_or_404(InternalCourse, slug=slug)
+        session_ids = set(course.sessions.values_list("pk", flat=True))
+        try:
+            selected = [int(pk) for pk in request.GET.getlist("selected_sessions")]
+            payment_method = int(request.GET.get("payment_method") or constants.BANK)
+        except ValueError:
+            return JsonResponse({"error": "invalid parameters"}, status=400)
+        selected = [pk for pk in selected if pk in session_ids]
+        if not selected:
+            return JsonResponse({"error": "no sessions selected"}, status=400)
+
+        accommodation_option = None
+        accommodation_id = request.GET.get("accommodation_option")
+        if accommodation_id:
+            accommodation_option = course.accommodation_options.filter(pk=accommodation_id).first() \
+                if accommodation_id.isdigit() else None
+
+        def flag(name):
+            return request.GET.get(name) in ("on", "true", "1")
+
+        try:
+            result = calculate_price(
+                course,
+                selected,
+                payment_method=payment_method,
+                dan_member=flag("dan_member"),
+                discount=flag("discount"),
+                accommodation_option=accommodation_option,
+            )
+        except ValueError as e:
+            return JsonResponse({"error": str(e)}, status=400)
+
+        return JsonResponse({
+            "total": round(result.total, 2),
+            "course_fee": round(result.course_fee, 2),
+            "accommodation_fee": round(result.accommodation_fee, 2),
+            "label": price_label(course.fee, result),
+        })
 
 
 class RegisterCourse(View):
@@ -527,6 +532,17 @@ class CancelCourseRegistration(ManageRegistrationMixin, View):
 class UpdateCourseRegistration(ManageRegistrationMixin, View):
     """Updates a course registration"""
 
+    @staticmethod
+    def price_inputs(registration, selected_sessions):
+        """Everything the fee of a registration depends on"""
+        return (
+            frozenset(session.pk for session in selected_sessions),
+            registration.payment_method or constants.BANK,
+            registration.dan_member,
+            registration.discount,
+            registration.accommodation_option_id,
+        )
+
     def get_form_kwargs(self, registration):
         user_profile = registration.user.profile if registration.user else None
         return {
@@ -583,6 +599,8 @@ class UpdateCourseRegistration(ManageRegistrationMixin, View):
             return refused
 
         course = registration.course
+        # Before the form is bound: validating it updates the instance
+        price_inputs_before = self.price_inputs(registration, registration.selected_sessions.all())
 
         registration_form = forms.CourseRegistrationForm(
             data=request.POST,
@@ -598,8 +616,15 @@ class UpdateCourseRegistration(ManageRegistrationMixin, View):
             if not registration.payment_method:
                 registration.payment_method = constants.BANK
 
-            registration.final_fee = registration.calculate_fees(
-                course, selected_sessions)
+            # Keep the stored fee unless something that affects the price changed,
+            # so that later changes of prices or price rules don't alter it
+            if self.price_inputs(registration, selected_sessions) != price_inputs_before:
+                try:
+                    registration.final_fee = registration.calculate_fees(
+                        course, selected_sessions)
+                except ValueError as e:
+                    messages.error(request, str(e))
+                    return self.render_form(request, registration, registration_form)
             registration.set_exam(registration.user)
             registration.save()
 

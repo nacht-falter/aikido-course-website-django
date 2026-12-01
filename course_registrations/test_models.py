@@ -2,6 +2,7 @@ from datetime import date, time, timedelta
 from decimal import Decimal
 
 from django.test import TestCase
+from fees.testing import LegacyFeeMixin, legacy_fee_item
 
 from courses.models import AccommodationOption, CourseSession, InternalCourse
 from fees.models import Fee
@@ -10,7 +11,7 @@ from users.models import User, UserProfile
 from .models import CourseRegistration
 
 
-class TestCourseRegistrationFeeCalculation(TestCase):
+class TestCourseRegistrationFeeCalculation(LegacyFeeMixin, TestCase):
     """Tests for CourseRegistration fee calculation logic"""
 
     def setUp(self):
@@ -55,7 +56,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="sensei_emmerson",
             fee_category="dan_seminar",
             fee_type="single_day",
@@ -106,7 +107,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="sensei_emmerson",
             fee_category="regular",
             fee_type="entire_course_dan_preparation",
@@ -155,7 +156,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee for entire course without DAN prep
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="sensei_emmerson",
             fee_category="regular",
             fee_type="entire_course",
@@ -208,9 +209,9 @@ class TestCourseRegistrationFeeCalculation(TestCase):
                 course.refresh_from_db()
                 self.assertTrue(course.has_dan_preparation)
 
-                Fee.objects.create(course_type=course_type, fee_category="regular",
+                legacy_fee_item(course=course, course_type=course_type, fee_category="regular",
                                    fee_type="single_session", amount=10)
-                Fee.objects.create(course_type=course_type, fee_category="regular",
+                legacy_fee_item(course=course, course_type=course_type, fee_category="regular",
                                    fee_type="entire_course", amount=50)
 
                 registration = CourseRegistration(
@@ -220,10 +221,10 @@ class TestCourseRegistrationFeeCalculation(TestCase):
                 two = course.sessions.filter(pk__in=[regular[0].pk, regular[1].pk])
                 all_regular = course.sessions.filter(is_dan_preparation=False)
 
-                self.assertEqual(registration.get_fee_type(course, one), "single_session")
+                self.assertEqual(registration.calculate_price(course, one).item_type, "unit")
                 self.assertEqual(registration.calculate_fees(course, one), 10.00)
                 self.assertEqual(registration.calculate_fees(course, two), 20.00)
-                self.assertEqual(registration.get_fee_type(course, all_regular), "entire_course")
+                self.assertEqual(registration.calculate_price(course, all_regular).item_type, "entire")
                 self.assertEqual(registration.calculate_fees(course, all_regular), 50.00)
 
     def test_sensei_emmerson_single_session(self):
@@ -252,7 +253,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee for single session
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="sensei_emmerson",
             fee_category="regular",
             fee_type="single_session",
@@ -299,7 +300,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee for single day (hombu_dojo uses single_day fee_type when single_day=True)
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="hombu_dojo",
             fee_category="regular",
             fee_type="single_day",
@@ -346,7 +347,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee for entire course
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="hombu_dojo",
             fee_category="regular",
             fee_type="entire_course",
@@ -386,7 +387,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee for single session
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="dan_seminar",
             fee_type="single_session",
@@ -434,7 +435,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee for entire course without DAN prep
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="regular",
             fee_type="entire_course",
@@ -481,7 +482,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee for single session
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="regular",
             fee_type="single_session",
@@ -521,7 +522,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee for single session
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="dan_bw_teacher",
             fee_category="regular",
             fee_type="single_session",
@@ -566,13 +567,13 @@ class TestCourseRegistrationFeeCalculation(TestCase):
             end_time=time(12, 0),
         )
 
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="other",
             fee_category="other",
             fee_type="single_session",
             amount=Decimal("20.00"),
         )
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="other",
             fee_category="other",
             fee_type="entire_course",
@@ -605,13 +606,13 @@ class TestCourseRegistrationFeeCalculation(TestCase):
             fee_category="other",
         )
 
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="other",
             fee_category="other",
             fee_type="single_session",
             amount=Decimal("20.00"),
         )
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="other",
             fee_category="other",
             fee_type="entire_course",
@@ -675,7 +676,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee for entire course
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="children",
             fee_category="regular",
             fee_type="entire_course",
@@ -723,7 +724,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="family_reunion",
             fee_category="family_reunion",
             fee_type="entire_course_with_dan_seminar",
@@ -779,7 +780,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee for single day with DAN
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="family_reunion",
             fee_category="family_reunion",
             fee_type="single_day_with_dan_seminar",
@@ -824,7 +825,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create course fee (entire course since all sessions selected)
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="regular",
             fee_type="entire_course",
@@ -865,7 +866,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee with cash extra
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="regular",
             fee_type="entire_course",
@@ -907,7 +908,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee with external extra
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="regular",
             fee_type="entire_course",
@@ -949,7 +950,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee with external extra
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="regular",
             fee_type="entire_course",
@@ -991,7 +992,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee with both extras
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="regular",
             fee_type="entire_course",
@@ -1035,7 +1036,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="regular",
             fee_type="entire_course",
@@ -1078,7 +1079,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee with extras
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="regular",
             fee_type="entire_course",
@@ -1128,7 +1129,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         )
 
         # Create fee
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="regular",
             fee_type="entire_course",
@@ -1154,7 +1155,7 @@ class TestCourseRegistrationFeeCalculation(TestCase):
         self.assertEqual(final_fee, 130.00)
 
 
-class TestCourseRegistrationErrorHandling(TestCase):
+class TestCourseRegistrationErrorHandling(LegacyFeeMixin, TestCase):
     """Tests for fee calculation error handling"""
 
     def setUp(self):
@@ -1262,7 +1263,7 @@ class TestCourseRegistrationErrorHandling(TestCase):
             registration.calculate_fees(course, selected_sessions)
 
 
-class TestCourseRegistrationGuestUser(TestCase):
+class TestCourseRegistrationGuestUser(LegacyFeeMixin, TestCase):
     """Tests for guest user registration"""
 
     def test_set_exam_for_guest_user(self):
@@ -1388,7 +1389,7 @@ class TestCourseRegistrationGuestUser(TestCase):
         self.assertFalse(registration.exam)
 
 
-class TestCourseRegistrationDisplayMethods(TestCase):
+class TestCourseRegistrationDisplayMethods(LegacyFeeMixin, TestCase):
     """Tests for display methods"""
 
     def setUp(self):
@@ -1560,7 +1561,7 @@ class TestCourseRegistrationDisplayMethods(TestCase):
         self.assertEqual(str(registration), f"{self.user.first_name} {self.user.last_name}")
 
 
-class TestPriceOverride(TestCase):
+class TestPriceOverride(LegacyFeeMixin, TestCase):
     """Tests for the session-level price override feature.
 
     Courses with per-session fees (dan_bw_teacher, sensei_emmerson,
@@ -1588,7 +1589,7 @@ class TestPriceOverride(TestCase):
             course_type="dan_bw_teacher",
             fee_category="regular",
         )
-        Fee.objects.create(
+        legacy_fee_item(course=self.course, 
             course_type="dan_bw_teacher",
             fee_category="regular",
             fee_type="single_session",
@@ -1713,13 +1714,13 @@ class TestPriceOverride(TestCase):
             fee_category="regular",
             has_dan_preparation=True,
         )
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="sensei_emmerson",
             fee_category="regular",
             fee_type="single_session",
             amount=Decimal("30.00"),
         )
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="sensei_emmerson",
             fee_category="regular",
             fee_type="single_session_dan_preparation",

@@ -5,6 +5,7 @@ from django.utils.translation import gettext_lazy as _
 
 from courses.models import AccommodationOption, CourseSession
 from danbw_website import constants, utils
+from fees import pricing
 
 from .models import CourseRegistration
 
@@ -64,34 +65,24 @@ class CourseRegistrationForm(forms.ModelForm):
             self.fields["payment_method"].disabled = True
             self.fields["payment_method"].initial = constants.BANK
 
-            # Configure accommodation options
-            self.fields["accommodation_option"].queryset = AccommodationOption.objects.filter(
-                course=course
-            ).order_by("order")
+        # Offer accommodation for every course that has accommodation options
+        accommodation_options = AccommodationOption.objects.filter(
+            course=course
+        ).order_by("order")
+        if accommodation_options.exists():
+            self.fields["accommodation_option"].queryset = accommodation_options
             self.fields["accommodation_option"].required = True
             self.fields["accommodation_option"].label = _("Accommodation")
             self.fields["accommodation_option"].empty_label = _("Select accommodation option")
         else:
-            # Hide accommodation option for non-family reunion courses
             self.fields["accommodation_option"].widget = forms.HiddenInput()
 
         # Hide discount field if course has no discount
         if course.discount_percentage == 0:
             self.fields["discount"].widget = forms.HiddenInput()
 
-        # Check if course is completely free (all fees are 0)
-        from fees.models import Fee
-        fees = Fee.objects.filter(
-            course_type=course.course_type,
-            fee_category=course.fee_category
-        )
-        is_free_course = all(
-            fee.amount == 0 and fee.extra_fee_cash == 0 and fee.extra_fee_external == 0
-            for fee in fees
-        )
-
         # Hide payment method for completely free courses
-        if is_free_course:
+        if course.fee and course.fee.is_free():
             self.fields["payment_method"].widget = forms.HiddenInput()
 
         # Make payment method not required (will be handled dynamically on frontend)
@@ -175,6 +166,11 @@ class CourseRegistrationForm(forms.ModelForm):
         other_dojo = cleaned_data.get("other_dojo")
 
         user_profile_grade = self.user_profile.grade if self.user_profile else None
+
+        # Courses billed as a whole always include all sessions
+        if self.course.fee and self.course.fee.billing_unit == pricing.COURSE:
+            selected_sessions = self.fields["selected_sessions"].queryset
+            cleaned_data["selected_sessions"] = selected_sessions
 
         if self.course.fee_category == "dan_seminar":
             if (

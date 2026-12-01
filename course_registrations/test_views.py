@@ -4,18 +4,19 @@ from unittest.mock import patch
 
 from django.contrib.messages import get_messages
 from django.test import TestCase
+from fees.testing import LegacyFeeMixin, legacy_fee_amount, legacy_fee_item
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from danbw_website import constants
 from courses.models import Course, CourseSession, InternalCourse
-from fees.models import Fee
+from fees.models import FeeItem
 from users.models import User, UserProfile
 
 from .models import CourseRegistration
 
 
-class RegisterCourseTest(TestCase):
+class RegisterCourseTest(LegacyFeeMixin, TestCase):
     """Tests for RegisterCourse view"""
     fixtures = ["fees.json"]
 
@@ -287,7 +288,7 @@ class RegisterCourseTest(TestCase):
             course=self.course,
             user=self.user,
         )
-        expected_fee = Fee.get_fee(
+        expected_fee = legacy_fee_amount(
             self.course.course_type,
             self.course.fee_category,
             "entire_course",
@@ -300,10 +301,10 @@ class RegisterCourseTest(TestCase):
 
     def test_registration_fee_calculation_single_sessions(self):
         print("\ntest_registration_fee_calculation_single_sessions")
-        self.single_session_fee = Fee.objects.get(
+        self.single_session_fee = FeeItem.objects.get(
             course_type="external_teacher",
             fee_category="regular",
-            fee_type="single_session",
+            item_type="unit",
         )
         self.another_session = CourseSession.objects.create(
             title="Another test session",
@@ -326,7 +327,7 @@ class RegisterCourseTest(TestCase):
             course=self.course,
             user=self.user,
         )
-        expected_fee = Fee.get_fee(
+        expected_fee = legacy_fee_amount(
             self.course.course_type,
             self.course.fee_category,
             "single_session",
@@ -537,14 +538,13 @@ class RegisterCourseTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "register_course.html")
 
-        # Check that accommodation options are in context
-        course_data = response.context["course_data"]
-        self.assertIn("accommodation_options", course_data)
-        self.assertEqual(len(course_data["accommodation_options"]), 1)
-        self.assertEqual(course_data["accommodation_options"][0]["name"], "Full Week")
-        self.assertEqual(course_data["accommodation_options"][0]["fee"], 50.0)
+        # Check that the accommodation options are offered
+        self.assertTrue(response.context["has_accommodation"])
+        options = list(response.context["form"].fields["accommodation_option"].queryset)
+        self.assertEqual(options, [accommodation])
+        self.assertContains(response, 'id="id_accommodation_option"')
 
-    def test_prepare_context_no_fees_found(self):
+    def test_prepare_context_no_fee(self):
         broken_course = InternalCourse.objects.create(
             title="Broken Course",
             slug="broken-course",
@@ -573,7 +573,7 @@ class RegisterCourseTest(TestCase):
 
         # Assert the error message is in messages
         messages_list = list(response.wsgi_request._messages)
-        self.assertTrue(any("No fees found" in str(m) for m in messages_list))
+        self.assertTrue(any("Für diesen Kurs ist kein Preis hinterlegt." in str(m) for m in messages_list))
 
     @patch("danbw_website.utils.send_registration_confirmation")
     def test_post_registration_smtp_error_confirmation(self, mock_send_confirmation):
@@ -637,7 +637,7 @@ class RegisterCourseTest(TestCase):
         self.assertEqual(registrations.count(), 0)
 
 
-class CancelUserCourseRegistrationTest(TestCase):
+class CancelUserCourseRegistrationTest(LegacyFeeMixin, TestCase):
     """Tests for CancelCouresRegistration view"""
 
     def setUp(self):
@@ -749,7 +749,7 @@ class CancelUserCourseRegistrationTest(TestCase):
         self.assertTrue(any("SMTP server error" in str(m) for m in messages))
 
 
-class UpdateUserCourseRegistrationTest(TestCase):
+class UpdateUserCourseRegistrationTest(LegacyFeeMixin, TestCase):
     """Tests for UpdateUserCourseRegistration view"""
     fixtures = ["fees.json"]
 
@@ -912,7 +912,7 @@ class UpdateUserCourseRegistrationTest(TestCase):
             },
         )
         self.registration.refresh_from_db()
-        expected_fee = Fee.get_fee(
+        expected_fee = legacy_fee_amount(
             self.course.course_type,
             self.course.fee_category,
             "entire_course",
@@ -942,7 +942,7 @@ class UpdateUserCourseRegistrationTest(TestCase):
             },
         )
         self.registration.refresh_from_db()
-        expected_fee = Fee.get_fee(
+        expected_fee = legacy_fee_amount(
             self.course.course_type,
             self.course.fee_category,
             "single_session",
@@ -970,7 +970,7 @@ class UpdateUserCourseRegistrationTest(TestCase):
         self.assertFalse(registration.exam)
 
 
-class CourseRegistrationListTest(TestCase):
+class CourseRegistrationListTest(LegacyFeeMixin, TestCase):
     """Tests for CourseRegistrationList view"""
 
     def setUp(self):
@@ -1078,7 +1078,7 @@ class CourseRegistrationListTest(TestCase):
         self.assertIn("/accounts/login/", response.url)
 
 
-class ExportCourseRegistrationsTest(TestCase):
+class ExportCourseRegistrationsTest(LegacyFeeMixin, TestCase):
     """Tests for ExportCourseRegistrations view"""
 
     def setUp(self):
@@ -1210,7 +1210,7 @@ class ExportCourseRegistrationsTest(TestCase):
         )
 
 
-class SetRegistrationAttendenceStatusTest(TestCase):
+class SetRegistrationAttendenceStatusTest(LegacyFeeMixin, TestCase):
     """Tests for SetRegistrationAttendenceStatus view"""
 
     def setUp(self):

@@ -7,7 +7,6 @@ from django.utils.translation import gettext_lazy as _
 from parler.models import TranslatableModel, TranslatedFields
 
 from danbw_website import constants
-from fees.models import Fee
 
 
 class Course(TranslatableModel):
@@ -157,16 +156,27 @@ class InternalCourse(Course):
         choices=constants.FEE_CATEGORIES,
         max_length=100,
     )
+    fee = models.ForeignKey(
+        "fees.Fee",
+        on_delete=models.PROTECT,
+        related_name="courses",
+        verbose_name=_("Fee"),
+        null=True,
+        blank=True,
+        help_text=_("Prices and billing of the course"),
+    )
     flyer = models.ImageField(
         _("Flyer"),
         upload_to="images/",
         blank=True,
         null=True,
     )
+    # No longer used: members get a discount if the fee has a surcharge for
+    # non-members. Kept so that the migration to fees can be reversed.
     dan_discount = models.BooleanField(
         _("Course with D.A.N. Member Discount"),
         default=False,
-        help_text=_("D.A.N. members receive a discount on this course."),
+        editable=False,
     )
     has_dan_preparation = models.BooleanField(
         _("Course with Dan Preparation"),
@@ -190,21 +200,8 @@ class InternalCourse(Course):
                 raise ValidationError(
                     _("Registration start date cannot be later than registration end date."))
 
-        if not Fee.objects.filter(
-            course_type=self.course_type,
-            fee_category=self.fee_category,
-        ).exists():
-            raise ValidationError(
-                _(f"No fee found for course type '{self.course_type}' and fee category '{self.fee_category}' found.")
-            )
-
-        if (
-            self.dan_discount and (
-                self.course_type not in constants.INTERNATIONAL_COURSES or self.fee_category == "dan_seminar")
-        ):
-            raise ValidationError(
-                _("D.A.N. member discount not applicable for this course type/fee category.")
-            )
+        if self.fee is None and not (self.end_date and self.end_date < date.today()):
+            raise ValidationError({"fee": _("Please select a fee.")})
 
         if self.registration_status == 1 and self.course_type == "children":
             raise ValidationError(

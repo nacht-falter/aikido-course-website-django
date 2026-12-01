@@ -10,6 +10,11 @@ urlpatterns = [
         name="register_course",
     ),
     path(
+        "course-price/<slug:slug>/",
+        views.CoursePrice.as_view(),
+        name="course_price",
+    ),
+    path(
         _("user/registrations/"),
         views.CourseRegistrationList.as_view(),
         name="courseregistration_list",

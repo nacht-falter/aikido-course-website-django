@@ -2,6 +2,7 @@ from datetime import date, timedelta, time
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from fees.testing import LegacyFeeMixin, legacy_fee_item
 
 from courses.models import CourseSession, InternalCourse
 from fees.models import Fee
@@ -10,7 +11,7 @@ from users.models import User, UserProfile
 from .forms import CourseRegistrationForm
 
 
-class TestCourseRegistrationFormValidation(TestCase):
+class TestCourseRegistrationFormValidation(LegacyFeeMixin, TestCase):
     """Tests for CourseRegistrationForm validation logic"""
 
     def setUp(self):
@@ -95,7 +96,7 @@ class TestCourseRegistrationFormValidation(TestCase):
         )
 
         # Create fee for dan_seminar
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="sensei_emmerson",
             fee_category="dan_seminar",
             fee_type="single_day",
@@ -184,7 +185,7 @@ class TestCourseRegistrationFormValidation(TestCase):
         )
 
         # Create fee for dan_seminar
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="sensei_emmerson",
             fee_category="dan_seminar",
             fee_type="single_day",
@@ -280,7 +281,7 @@ class TestCourseRegistrationFormValidation(TestCase):
         )
 
         # Create fee
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="regular",
             fee_type="entire_course",
@@ -333,7 +334,7 @@ class TestCourseRegistrationFormValidation(TestCase):
         )
 
         # Create fee
-        Fee.objects.create(
+        legacy_fee_item(course=course, 
             course_type="external_teacher",
             fee_category="regular",
             fee_type="entire_course",

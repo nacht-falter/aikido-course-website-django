@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from django.contrib.admin.sites import AdminSite
 from django.test import RequestFactory, TestCase
+from fees.testing import LegacyFeeMixin, legacy_fee_item
 
 from course_registrations.models import CourseRegistration
 from users.models import User, UserProfile
@@ -19,7 +20,7 @@ request_factory = RequestFactory()
 request = request_factory.get("/admin")
 
 
-class TestCourseAdmin(TestCase):
+class TestCourseAdmin(LegacyFeeMixin, TestCase):
     """Tests for the InternalCourseAdmin model"""
 
     def setUp(self):
@@ -313,7 +314,7 @@ class TestCourseAdmin(TestCase):
         self.assertEqual(duplicated_sessions[1].title, "Session 2")
 
 
-class TestExternalCourseAdmin(TestCase):
+class TestExternalCourseAdmin(LegacyFeeMixin, TestCase):
     """Tests for the ExternalCourseAdmin model"""
 
     def setUp(self):

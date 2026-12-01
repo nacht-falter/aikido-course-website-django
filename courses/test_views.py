@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta
 from django.contrib.messages import get_messages
 from django.core import mail
 from django.test import TestCase
+from fees.testing import LegacyFeeMixin, legacy_fee_item
 from django.urls import reverse
 
 from course_registrations.models import CourseRegistration
@@ -12,7 +13,7 @@ from users.models import User, UserProfile
 from .models import Course, CourseSession, InternalCourse
 
 
-class CourseListTest(TestCase):
+class CourseListTest(LegacyFeeMixin, TestCase):
     """Tests for CourseList view"""
 
     def setUp(self):

@@ -139,6 +139,7 @@ class InternalCourseAdmin(TranslatableAdmin):
                 "slug",
                 "course_type",
                 "fee_category",
+                "fee",
                 "status",
                 "publication_date",
                 "organizer",
@@ -163,7 +164,6 @@ class InternalCourseAdmin(TranslatableAdmin):
             "fields": (
                 "discount_percentage",
                 "bank_transfer_until",
-                "dan_discount"
             )
         }),
         (_("Additional Information"), {
@@ -224,6 +224,7 @@ class InternalCourseAdmin(TranslatableAdmin):
                 bank_transfer_until=course.bank_transfer_until,
                 course_type=course.course_type,
                 fee_category=course.fee_category,
+                fee=course.fee,
             )
 
             # Copy all translations

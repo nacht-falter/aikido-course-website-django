@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from django.core import mail
 from django.test import TestCase
+from fees.testing import LegacyFeeMixin, legacy_fee_item
 from django.urls import reverse
 
 from courses.models import CourseSession, InternalCourse
@@ -50,7 +51,7 @@ def guest_url(name, registration):
 
 
 @patch.dict(os.environ, {"COURSE_TEAM_EMAIL": "team@example.com"})
-class GuestSelfServiceTest(TestCase):
+class GuestSelfServiceTest(LegacyFeeMixin, TestCase):
     """Tests for managing guest registrations via the personal link"""
     fixtures = ["fees.json"]
 
@@ -182,7 +183,7 @@ class GuestSelfServiceTest(TestCase):
 
 
 @patch.dict(os.environ, {"COURSE_TEAM_EMAIL": "team@example.com"})
-class AccountHolderDeadlineTest(TestCase):
+class AccountHolderDeadlineTest(LegacyFeeMixin, TestCase):
     """Account holders can no longer cancel or update once the course started"""
     fixtures = ["fees.json"]
 
@@ -248,7 +249,7 @@ class AccountHolderDeadlineTest(TestCase):
 
 
 @patch.dict(os.environ, {"COURSE_TEAM_EMAIL": "team@example.com"})
-class GuestConfirmationLinkTest(TestCase):
+class GuestConfirmationLinkTest(LegacyFeeMixin, TestCase):
     """New guest registrations get the personal link in their confirmation"""
     fixtures = ["fees.json"]
 

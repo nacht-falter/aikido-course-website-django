@@ -4,6 +4,7 @@ from io import StringIO
 
 from django.core.management import call_command
 from django.test import TestCase
+from fees.testing import LegacyFeeMixin, legacy_fee_item
 
 from courses.models import CourseSession, InternalCourse
 from users.models import User, UserProfile
@@ -42,7 +43,7 @@ def create_user_registration(course, username, is_active=True):
     return CourseRegistration.objects.create(course=course, user=user, accept_terms=True)
 
 
-class DueForAnonymizationTest(TestCase):
+class DueForAnonymizationTest(LegacyFeeMixin, TestCase):
     """Tests for CourseRegistration.due_for_anonymization"""
 
     today = date(2027, 1, 15)
@@ -75,7 +76,7 @@ class DueForAnonymizationTest(TestCase):
         self.assertFalse(CourseRegistration.due_for_anonymization(self.today).exists())
 
 
-class AnonymizeTest(TestCase):
+class AnonymizeTest(LegacyFeeMixin, TestCase):
     """Tests for CourseRegistration.anonymize"""
 
     def setUp(self):
@@ -126,7 +127,7 @@ class AnonymizeTest(TestCase):
         self.assertIsNone(registration.grade)
 
 
-class AnonymizeRegistrationsCommandTest(TestCase):
+class AnonymizeRegistrationsCommandTest(LegacyFeeMixin, TestCase):
     """Tests for the anonymize_registrations management command"""
 
     def setUp(self):

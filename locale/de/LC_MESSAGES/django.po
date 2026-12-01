@@ -4207,3 +4207,80 @@ msgid ""
 msgstr ""
 "Falls Du diese Anmeldung nicht selbst storniert hast, gib uns bitte Bescheid, "
 "indem Du auf diese E-Mail antwortest."
+
+#: fees/models.py
+msgid "Per session"
+msgstr "Pro Einheit"
+
+#: fees/models.py
+msgid "Per day"
+msgstr "Pro Tag"
+
+#: fees/models.py
+msgid "Entire course only"
+msgstr "Nur ganzer Kurs"
+
+#: fees/models.py
+msgid "Billing Unit"
+msgstr "Abrechnung"
+
+#: fees/models.py
+msgid ""
+"Per session: participants book single sessions. Per day: every booked day is "
+"charged once. Entire course only: all sessions are booked automatically."
+msgstr ""
+"Pro Einheit: Teilnehmende buchen einzelne Einheiten. Pro Tag: jeder gebuchte "
+"Tag wird einmal berechnet. Nur ganzer Kurs: alle Einheiten werden automatisch "
+"gebucht."
+
+#: fees/models.py
+msgid "Cap at entire course price"
+msgstr "Höchstens Preis für den ganzen Kurs"
+
+#: fees/models.py
+msgid "Single sessions or days never cost more than the entire course."
+msgstr "Einzelne Einheiten oder Tage kosten nie mehr als der ganze Kurs."
+
+#: fees/models.py
+msgid "Single session or day"
+msgstr "Einzelne Einheit bzw. einzelner Tag"
+
+#: fees/models.py
+msgid "Single session or day with dan preparation / dan seminar"
+msgstr "Einzelne Einheit bzw. Tag mit Dan-Vorbereitung / Dan-Seminar"
+
+#: fees/models.py
+msgid "Entire course with dan preparation / dan seminar"
+msgstr "Ganzer Kurs mit Dan-Vorbereitung / Dan-Seminar"
+
+#: courses/models.py
+msgid "Prices and billing of the course"
+msgstr "Preise und Abrechnung des Kurses"
+
+#: templates/registration_form.html
+msgid "This course can only be booked as a whole."
+msgstr "Dieser Lehrgang kann nur komplett gebucht werden."
+
+#: fees/models.py
+msgid "Fee item"
+msgstr "Preisposition"
+
+#: fees/models.py
+msgid "Fee items"
+msgstr "Preispositionen"
+
+#: courses/models.py
+msgid "Please select a fee."
+msgstr "Bitte einen Preis auswählen."
+
+#: course_registrations/models.py course_registrations/views.py
+msgid "No fee has been set for this course."
+msgstr "Für diesen Kurs ist kein Preis hinterlegt."
+
+#: course_registrations/models.py
+msgid "The fee of this course has no price for this booking."
+msgstr "Der Preis dieses Kurses enthält keinen Betrag für diese Buchung."
+
+#: fees/models.py
+msgid "Type"
+msgstr "Art"

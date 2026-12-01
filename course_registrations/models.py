@@ -8,10 +8,44 @@ from django.utils.translation import gettext_lazy as _
 
 from courses.models import AccommodationOption, CourseSession, InternalCourse
 from danbw_website import constants
-from fees.models import Fee
+from fees import pricing
 from users.models import User, UserProfile
 
 MANAGE_TOKEN_SALT = "course_registrations.manage"
+
+
+def calculate_price(course, selected_session_ids, payment_method, dan_member,
+                    discount=False, accommodation_option=None):
+    """Price of a booking according to the course's fee.
+
+    Raises ValueError if the course has no fee or the fee has no price for the
+    booking.
+    """
+    if course.fee is None:
+        raise ValueError(_("No fee has been set for this course."))
+
+    sessions = [
+        pricing.Session(
+            id=session.pk,
+            date=session.date,
+            special=session.is_dan_preparation,
+            price_override=session.price_override,
+        )
+        for session in course.sessions.all()
+    ]
+    try:
+        return pricing.calculate(
+            course.fee.as_pricing_rules(),
+            sessions,
+            selected_session_ids,
+            payment_method=payment_method,
+            dan_member=dan_member,
+            discount=discount,
+            discount_percentage=course.discount_percentage,
+            accommodation_fee=accommodation_option.fee if accommodation_option else None,
+        )
+    except pricing.PriceMissing:
+        raise ValueError(_("The fee of this course has no price for this booking."))
 
 
 class CourseRegistration(models.Model):
@@ -174,160 +208,20 @@ class CourseRegistration(models.Model):
         verbose_name = _("Course Registration")
         verbose_name_plural = _("Course Registrations")
 
-    def get_fee_type(self, course, selected_sessions):
-        """Determine the fee type based on course type and selected sessions."""
-        entire_course_selected = len(
-            selected_sessions) == len(course.sessions.all())
-        # All regular sessions, but none of the dan preparation sessions
-        entire_course_without_dan_prep_selected = (
-            course.has_dan_preparation
-            and not selected_sessions.filter(is_dan_preparation=True).exists()
-            and selected_sessions.count() == course.sessions.filter(is_dan_preparation=False).count()
+    def calculate_price(self, course, selected_sessions):
+        """Price of the registration as fees.pricing.Result"""
+        return calculate_price(
+            course,
+            [session.pk for session in selected_sessions],
+            payment_method=self.payment_method,
+            dan_member=self.dan_member,
+            discount=self.discount,
+            accommodation_option=self.accommodation_option,
         )
-        single_day = len({session.date for session in selected_sessions}) == 1
-
-        fee_type = ""
-
-        if course.course_type == "sensei_emmerson":
-            if course.fee_category == "dan_seminar":
-                fee_type = "single_day" if single_day else "entire_course_dan_preparation" if course.has_dan_preparation else "entire_course"
-            elif entire_course_selected:
-                fee_type = "entire_course_dan_preparation" if course.has_dan_preparation else "entire_course"
-            elif entire_course_without_dan_prep_selected:
-                fee_type = "entire_course"
-            else:
-                fee_type = "single_session"
-
-        elif course.course_type == "hombu_dojo":
-            if entire_course_selected:
-                fee_type = "entire_course"
-            else:
-                fee_type = "single_day" if single_day else "entire_course"
-
-        elif course.course_type == "external_teacher":
-            if course.fee_category == "dan_seminar":
-                fee_type = "single_session"
-            elif entire_course_selected:
-                fee_type = "entire_course_dan_preparation" if course.has_dan_preparation else "entire_course"
-            elif entire_course_without_dan_prep_selected:
-                fee_type = "entire_course"
-            else:
-                fee_type = "single_session"
-
-        elif course.course_type == "dan_bw_teacher":
-            fee_type = "single_session"
-
-        elif course.course_type == "children":
-            fee_type = "entire_course"
-
-        elif course.course_type == "family_reunion":
-            # For family reunion: entire course = at least one session selected on each unique day
-            all_course_days = set(course.sessions.values_list('date', flat=True))
-            selected_days = set(selected_sessions.values_list('date', flat=True))
-            entire_course_selected = all_course_days == selected_days
-
-            has_dan_sessions = selected_sessions.filter(is_dan_preparation=True).exists()
-            if entire_course_selected:
-                fee_type = "entire_course_with_dan_seminar" if has_dan_sessions else "entire_course"
-            else:
-                fee_type = "single_day_with_dan_seminar" if has_dan_sessions else "single_day"
-
-        elif course.course_type == "other":
-            fee_type = "entire_course" if entire_course_selected else "single_session"
-
-        return fee_type
 
     def calculate_fees(self, course, selected_sessions):
         """Calculate the final fee for a course registration"""
-        final_fee = 0
-        fee_type = self.get_fee_type(course, selected_sessions)
-
-        if "single_session" in fee_type:
-            # Charge per session (e.g., for sensei_emmerson, external_teacher, dan_bw_teacher)
-            for session in selected_sessions:
-                if session.price_override is not None:
-                    session_fee = session.price_override
-                    fee_type_for_session = "single_session_dan_preparation" if session.is_dan_preparation else "single_session"
-                    try:
-                        fee_obj = Fee.objects.get(
-                            course_type=course.course_type,
-                            fee_category=course.fee_category,
-                            fee_type=fee_type_for_session,
-                        )
-                        if self.payment_method == constants.CASH:
-                            session_fee += fee_obj.extra_fee_cash
-                        if not self.dan_member:
-                            session_fee += fee_obj.extra_fee_external
-                    except Fee.DoesNotExist:
-                        pass
-                    final_fee += session_fee
-                else:
-                    fee_type = "single_session_dan_preparation" if session.is_dan_preparation else "single_session"
-                    # Check if fee exists (use None as default to distinguish from 0)
-                    fee = Fee.get_fee(
-                        course.course_type,
-                        course.fee_category,
-                        fee_type,
-                        self.payment_method,
-                        self.dan_member,
-                        default=None
-                    )
-                    if fee is None:
-                        raise ValueError(
-                            _(f"No fee found for {course.course_type}, {course.fee_category}, {fee_type}, payment method: {self.payment_method}, dan member: {self.dan_member}"))
-
-                    final_fee += fee
-
-        elif course.course_type == "family_reunion" and "single_day" in fee_type:
-            # Charge per unique day for family_reunion
-            # Group sessions by date
-            from collections import defaultdict
-            sessions_by_date = defaultdict(list)
-            for session in selected_sessions:
-                sessions_by_date[session.date].append(session)
-
-            # Charge for each day
-            for date, day_sessions in sessions_by_date.items():
-                has_dan_session = any(s.is_dan_preparation for s in day_sessions)
-                day_fee_type = "single_day_with_dan_seminar" if has_dan_session else "single_day"
-                # Check if fee exists (use None as default to distinguish from 0)
-                fee = Fee.get_fee(
-                    course.course_type,
-                    course.fee_category,
-                    day_fee_type,
-                    self.payment_method,
-                    self.dan_member,
-                    default=None
-                )
-                if fee is None:
-                    raise ValueError(
-                        _(f"No fee found for {course.course_type}, {course.fee_category}, {day_fee_type}, payment method: {self.payment_method}, dan member: {self.dan_member}"))
-
-                final_fee += fee
-
-        else:
-            # Charge once for entire course or other fixed fee types
-            # Check if fee exists (use None as default to distinguish from 0)
-            final_fee = Fee.get_fee(
-                course.course_type,
-                course.fee_category,
-                fee_type,
-                self.payment_method,
-                self.dan_member,
-                default=None
-            )
-            if final_fee is None:
-                raise ValueError(
-                    _(f"No fee found for {course.course_type}, {course.fee_category}, {fee_type}, payment method: {self.payment_method}, dan member: {self.dan_member}"))
-
-        # Apply discount to course fee
-        final_fee = float(final_fee) * (1 - course.discount_percentage / 100) if self.discount else float(final_fee)
-
-        # Add accommodation fee (not subject to discount)
-        if self.accommodation_option:
-            final_fee += float(self.accommodation_option.fee)
-
-        return final_fee
+        return self.calculate_price(course, selected_sessions).total
 
     def set_exam(self, user=None):
         if self.exam:
