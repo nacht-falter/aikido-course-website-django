@@ -4284,3 +4284,8 @@ msgstr "Der Preis dieses Kurses enthält keinen Betrag für diese Buchung."
 #: fees/models.py
 msgid "Type"
 msgstr "Art"
+
+#: templates/course_list_item.html
+#, python-format
+msgid "%(start)s to %(end)s"
+msgstr "%(start)s bis %(end)s Uhr"

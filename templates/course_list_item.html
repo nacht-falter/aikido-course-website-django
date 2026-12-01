@@ -154,7 +154,7 @@
                 {% for session in date_group.list %}
                 <div class="row mb-2 mb-sm-0 {% if forloop.first %}mt-md-2{% endif %}">
                     <div class="col-12 col-sm-5">
-                      {{ session.start_time|localize }}  {% trans "to"%} {{ session.end_time|localize }} {% if session.start_time|localize == session.start_time|date:"H:i" %} Uhr {% endif %}
+                      {% blocktrans trimmed with start=session.start_time|time:"H:i" end=session.end_time|time:"H:i" %}{{ start }} to {{ end }}{% endblocktrans %}
                     </div>
                     <div class="col-12 col-sm-7">
                       <strong>{{ session.title }}</strong><br>
