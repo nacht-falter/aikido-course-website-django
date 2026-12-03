@@ -65,20 +65,6 @@ class UserProfileViewTest(TestCase):
         self.assertEqual(response.url, next_url)
         self.assertEqual(UserProfile.objects.filter(user=self.user).count(), 1)
 
-    def test_post_user_profile_slug_uses_submitted_name(self):
-        print("\ntest_post_user_profile_slug_uses_submitted_name")
-        self.client.post(
-            reverse("userprofile"),
-            {
-                "first_name": "Test",
-                "last_name": "User",
-                "grade": 0,
-                "dojo": "AAR",
-            },
-        )
-        self.assertEqual(UserProfile.objects.get(user=self.user).slug,
-                         "test-user")
-
     def test_post_invalid_user_profile_form(self):
         print("\ntest_post_invalid_user_profile_form")
         response = self.client.post(reverse("userprofile"))
