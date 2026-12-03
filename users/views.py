@@ -38,23 +38,25 @@ class UserProfileView(LoginRequiredMixin, View):
     def post(self, request):
         profile_form = forms.UserProfileForm(data=request.POST)
         if profile_form.is_valid():
-            user_profile = UserProfile.objects.create(
-                user=request.user,
-                grade=profile_form.cleaned_data["grade"],
-                dojo=profile_form.cleaned_data["dojo"]
-            )
-            user_profile.user.first_name = profile_form.cleaned_data[
-                "first_name"
-            ]
-            user_profile.user.last_name = profile_form.cleaned_data[
-                "last_name"
-            ]
-            user_profile.user.save()
-            user_profile.save()
-            messages.info(
-                request,
-                _("You have successfully created a user profile.")
-            )
+            # A double submit must not try to create a second profile;
+            # get_or_create also covers two requests racing each other.
+            if not UserProfile.objects.filter(user=request.user).exists():
+                user = request.user
+                user.first_name = profile_form.cleaned_data["first_name"]
+                user.last_name = profile_form.cleaned_data["last_name"]
+                user.save()
+                _profile, created = UserProfile.objects.get_or_create(
+                    user=user,
+                    defaults={
+                        "grade": profile_form.cleaned_data["grade"],
+                        "dojo": profile_form.cleaned_data["dojo"],
+                    },
+                )
+                if created:
+                    messages.info(
+                        request,
+                        _("You have successfully created a user profile.")
+                    )
 
             next_url = request.GET.get('next')
             if next_url:
